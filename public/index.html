@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f5f7f4">
+  <title>TenSoccer — football, with context</title>
+  <link rel="stylesheet" href="styles.css">
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+</head>
+<body>
+  <main class="app-shell">
+    <header class="topbar">
+      <a class="wordmark" href="#" aria-label="TenSoccer home"><span>ten</span>soccer<span class="wordmark-dot">.</span></a>
+      <span class="live-pill"><i></i> GLOBAL MATCH CENTRE</span>
+    </header>
+
+    <section class="hero">
+      <p class="eyebrow">THE BEAUTIFUL GAME, IN PERSPECTIVE</p>
+      <h1>Know the form.<br><em>Read the game.</em></h1>
+      <p class="hero-copy">Live scores, season-long team form, match context and evidence-based forecasts — all in one place.</p>
+    </section>
+
+    <section class="section-block" aria-labelledby="matches-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">AROUND THE WORLD</p><h2 id="matches-title">Match centre</h2></div>
+        <span id="match-count" class="count-label">Fixtures</span>
+      </div>
+      <div class="filter-row">
+        <label class="sr-only" for="match-date">Match date</label>
+        <input id="match-date" type="date">
+        <label class="sr-only" for="season">Season</label>
+        <select id="season" aria-label="Season"></select>
+        <label class="sr-only" for="competition">Competition</label>
+        <select id="competition"><option value="">All competitions</option></select>
+        <button id="refresh-matches" class="icon-button" aria-label="Refresh matches" title="Refresh">↻</button>
+      </div>
+      <p class="source-note">Live matches refresh every 45 seconds; other fixture views refresh every 3 minutes.</p>
+      <div class="match-tabs" role="group" aria-label="Match status">
+        <button class="filter-tab active" data-status="all" aria-pressed="true">All matches</button>
+        <button class="filter-tab" data-status="live" aria-pressed="false">Live now</button>
+      </div>
+      <div id="match-state" class="notice" role="status">Loading fixtures…</div>
+      <div id="matches" class="match-list"></div>
+    </section>
+
+    <section class="section-block news-section" aria-labelledby="news-title">
+      <div class="section-heading">
+        <div><p class="eyebrow">THE LATEST</p><h2 id="news-title">Football briefing</h2></div>
+        <span class="source-label">Google indexed sources</span>
+      </div>
+      <form id="news-search" class="search-row">
+        <label class="sr-only" for="news-query">Search football news</label>
+        <input id="news-query" type="search" value="football news today" placeholder="Search teams, players, competitions">
+        <button class="search-button" type="submit">Search</button>
+      </form>
+      <div class="source-chips" role="group" aria-label="Choose a news source">
+        <button class="source-chip selected" data-source="google" aria-pressed="true">Google</button>
+        <button class="source-chip" data-source="besoccer" aria-pressed="false">BeSoccer</button>
+        <button class="source-chip" data-source="livescore" aria-pressed="false">LiveScore</button>
+        <button class="source-chip" data-source="sportybet" aria-pressed="false">SportyBet</button>
+      </div>
+      <p class="source-note">Results link to the original publisher. Source search availability depends on what Google indexes.</p>
+      <div id="news-state" class="notice" role="status">Search news and updates.</div>
+      <div id="news-results" class="news-list"></div>
+    </section>
+
+    <footer>
+      <p><strong>Forecasts are estimates, never certainties.</strong> Football is unpredictable. Probabilities summarize available data and must not be read as a guaranteed result or betting advice.</p>
+      <p class="footer-meta">Data freshness and competition coverage depend on the configured provider and its access plan.</p>
+    </footer>
+  </main>
+  <nav class="bottom-nav" aria-label="Main navigation">
+    <a class="nav-item active" href="#matches-title"><span>◷</span>Matches</a>
+    <a class="nav-item" href="#news-title"><span>▤</span>News</a>
+  </nav>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

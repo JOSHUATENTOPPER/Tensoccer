@@ -1,0 +1,57 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import worker from "../src/worker.js";
+
+const env = { ALLOWED_ORIGIN: "https://tensoccer.example" };
+
+function request(path, options = {}) {
+  return new Request(`https://tensoccer.example${path}`, {
+    ...options,
+    headers: { Origin: env.ALLOWED_ORIGIN, ...(options.headers || {}) }
+  });
+}
+
+test("blocks requests from unconfigured origins", async () => {
+  const response = await worker.fetch(new Request("https://tensoccer.example/api/fixtures", {
+    headers: { Origin: "https://other.example" }
+  }), env);
+  assert.equal(response.status, 403);
+});
+
+test("validates fixture date and refuses malformed competition ids", async () => {
+  const date = await worker.fetch(request("/api/fixtures?date=2026-02-31"), env);
+  assert.equal(date.status, 400);
+  const league = await worker.fetch(request("/api/fixtures?league=not-a-number"), env);
+  assert.equal(league.status, 400);
+});
+
+test("reports missing football provider credentials without making a network request", async () => {
+  const response = await worker.fetch(request("/api/fixtures?date=2026-12-17"), env);
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /Configure API_FOOTBALL_KEY/);
+});
+
+test("forwards fixture queries to the provider using a server-side key", async (t) => {
+  t.mock.method(globalThis, "fetch", async (url, options) => {
+    assert.match(String(url), /\/fixtures\?/);
+    assert.equal(options.headers["x-apisports-key"], "test-key-not-returned-to-client");
+    return Response.json({ response: [{ fixture: { id: 7 } }] });
+  });
+  const response = await worker.fetch(
+    request("/api/fixtures?date=2026-12-17&league=39&season=2026"),
+    { ...env, API_FOOTBALL_KEY: "test-key-not-returned-to-client" }
+  );
+  assert.equal(response.status, 200);
+  assert.deepEqual((await response.json()).response, [{ fixture: { id: 7 } }]);
+});
+
+test("requires valid team, league, and season values", async () => {
+  const response = await worker.fetch(request("/api/teams/42/statistics?league=bad&season=2026"), env);
+  assert.equal(response.status, 400);
+});
+
+test("news route reports missing Google credentials clearly", async () => {
+  const response = await worker.fetch(request("/api/news?q=football&source=google"), env);
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /Google Programmable Search/);
+});
