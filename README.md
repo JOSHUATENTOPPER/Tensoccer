@@ -16,14 +16,19 @@ The app is static HTML/CSS/JavaScript. Its API calls need the worker below. With
 
 ## Cloudflare Worker
 
-Deploy this project with Cloudflare Workers Static Assets using `wrangler.toml` (for example, `npx wrangler deploy`). The static app and `/api/*` worker routes will share one HTTPS origin. Configure:
+Deploy this project with Cloudflare Workers Static Assets using `wrangler.toml`. The repository includes a GitHub Actions workflow so deployment can be started from a phone without a terminal.
+
+1. Create a Cloudflare account and an API token with permission to edit Workers scripts. Find the account ID in the Cloudflare dashboard.
+2. In the GitHub repository, open **Settings → Secrets and variables → Actions** and add repository secrets named `CLOUDFLARE_API_TOKEN` and `CLOUDFLARE_ACCOUNT_ID`.
+3. Open **Actions → Deploy TenSoccer → Run workflow** and run it on `main`. The deployment log prints the HTTPS `workers.dev` URL.
+4. In Cloudflare, open the deployed `tensoccer` Worker and set these runtime values under **Settings → Variables and Secrets**:
 
 - `API_FOOTBALL_KEY` as a Worker secret from an API-SPORTS/API-Football account.
-- `ALLOWED_ORIGIN` as the exact HTTPS origin hosting the app.
+- `ALLOWED_ORIGIN` as a Worker variable containing the exact HTTPS origin hosting the app, without a trailing slash.
 - `GOOGLE_SEARCH_API_KEY` as an optional Worker secret.
 - `GOOGLE_SEARCH_ENGINE_ID` as an optional Google Programmable Search Engine ID.
 
-The browser app and API should share an origin to avoid unnecessary CORS configuration. If they do not, set `ALLOWED_ORIGIN` to the exact browser origin.
+The browser app and API share one origin to avoid unnecessary CORS configuration. Do not put provider keys in the public repository or browser code.
 
 ## Telegram setup
 
