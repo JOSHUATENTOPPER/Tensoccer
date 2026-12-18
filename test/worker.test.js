@@ -57,6 +57,21 @@ test("forwards fixture queries to the provider using a server-side key", async (
   assert.deepEqual((await response.json()).response, [{ fixture: { id: 7 } }]);
 });
 
+test("returns provider rejection details without exposing the API key", async (t) => {
+  const apiKey = "private-api-key-for-test";
+  t.mock.method(globalThis, "fetch", async () =>
+    Response.json({ errors: { token: `Invalid key ${apiKey}` } })
+  );
+  const response = await worker.fetch(
+    request("/api/fixtures?date=2026-12-17"),
+    { ...env, API_FOOTBALL_KEY: apiKey }
+  );
+  const body = await response.json();
+  assert.equal(response.status, 502);
+  assert.match(body.error, /token: Invalid key \[redacted\]/);
+  assert.doesNotMatch(body.error, new RegExp(apiKey));
+});
+
 test("requires valid team, league, and season values", async () => {
   const response = await worker.fetch(request("/api/teams/42/statistics?league=bad&season=2026"), env);
   assert.equal(response.status, 400);

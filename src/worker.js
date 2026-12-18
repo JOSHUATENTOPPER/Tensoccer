@@ -41,12 +41,19 @@ function corsHeaders(request) {
   };
 }
 
-async function fetchJson(url, headers) {
+async function fetchJson(url, headers, secretsToRedact = []) {
   const response = await fetch(url, { headers, signal: AbortSignal.timeout(12000) });
   if (!response.ok) throw new Error(`Data provider returned HTTP ${response.status}.`);
   const payload = await response.json();
   if (payload.errors && Object.keys(payload.errors).length) {
-    throw new Error("Data provider rejected the request. Check API access, plan limits, and query parameters.");
+    const details = Object.entries(payload.errors).map(([field, value]) => {
+      let message = typeof value === "string" ? value : JSON.stringify(value);
+      for (const secret of secretsToRedact) {
+        if (secret) message = message.split(secret).join("[redacted]");
+      }
+      return `${field}: ${message}`;
+    }).join("; ").slice(0, 500);
+    throw new Error(`Data provider rejected the request: ${details}`);
   }
   return payload;
 }
@@ -55,7 +62,11 @@ async function footballApi(path, env) {
   if (!env.API_FOOTBALL_KEY) {
     throw new Error("Football data is not connected yet. Configure API_FOOTBALL_KEY on the secure app server.");
   }
-  return fetchJson(`${FOOTBALL_API}${path}`, { "x-apisports-key": env.API_FOOTBALL_KEY });
+  return fetchJson(
+    `${FOOTBALL_API}${path}`,
+    { "x-apisports-key": env.API_FOOTBALL_KEY },
+    [env.API_FOOTBALL_KEY]
+  );
 }
 
 async function handleApi(request, env, url) {
