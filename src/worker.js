@@ -28,12 +28,13 @@ function validDate(value) {
     new Date(`${value}T00:00:00Z`).toISOString().slice(0, 10) === value;
 }
 
-function corsHeaders(request, env) {
+function corsHeaders(request) {
   const origin = request.headers.get("Origin");
-  const configuredOrigin = env.ALLOWED_ORIGIN;
-  if (!configuredOrigin || !origin || origin !== configuredOrigin) return null;
+  const appOrigin = new URL(request.url).origin;
+  if (origin && origin !== appOrigin) return null;
+  if (!origin) return {};
   return {
-    "Access-Control-Allow-Origin": configuredOrigin,
+    "Access-Control-Allow-Origin": appOrigin,
     "Access-Control-Allow-Methods": "GET, OPTIONS",
     "Access-Control-Allow-Headers": "Content-Type",
     "Vary": "Origin"
@@ -133,8 +134,8 @@ export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (!url.pathname.startsWith("/api/")) return new Response("Not found.", { status: 404 });
-    const headers = corsHeaders(request, env);
-    if (!headers) return json({ error: "Origin is not allowed. Configure ALLOWED_ORIGIN for the deployed mini app." }, 403);
+    const headers = corsHeaders(request);
+    if (!headers) return json({ error: "Origin is not allowed. The API only accepts same-origin requests." }, 403);
     if (request.method === "OPTIONS") return new Response(null, { status: 204, headers });
     if (request.method !== "GET") return json({ error: "Only GET requests are supported." }, 405, headers);
     try {

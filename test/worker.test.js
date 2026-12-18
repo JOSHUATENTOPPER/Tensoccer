@@ -2,16 +2,28 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import worker from "../src/worker.js";
 
-const env = { ALLOWED_ORIGIN: "https://tensoccer.example" };
+const env = {};
 
 function request(path, options = {}) {
   return new Request(`https://tensoccer.example${path}`, {
     ...options,
-    headers: { Origin: env.ALLOWED_ORIGIN, ...(options.headers || {}) }
+    headers: { Origin: "https://tensoccer.example", ...(options.headers || {}) }
   });
 }
 
-test("blocks requests from unconfigured origins", async () => {
+test("allows same-origin requests without a configured origin variable", async () => {
+  const response = await worker.fetch(request("/api/fixtures?date=2026-12-17"), env);
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /Configure API_FOOTBALL_KEY/);
+});
+
+test("allows same-origin requests without an Origin header", async () => {
+  const response = await worker.fetch(new Request("https://tensoccer.example/api/fixtures?date=2026-12-17"), env);
+  assert.equal(response.status, 502);
+  assert.match((await response.json()).error, /Configure API_FOOTBALL_KEY/);
+});
+
+test("blocks requests from other origins", async () => {
   const response = await worker.fetch(new Request("https://tensoccer.example/api/fixtures", {
     headers: { Origin: "https://other.example" }
   }), env);

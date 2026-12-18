@@ -24,11 +24,10 @@ Deploy this project with Cloudflare Workers Static Assets using `wrangler.toml`.
 4. In Cloudflare, open the deployed `tensoccer` Worker and set these runtime values under **Settings → Variables and Secrets**:
 
 - `API_FOOTBALL_KEY` as a Worker secret from an API-SPORTS/API-Football account.
-- `ALLOWED_ORIGIN` as a Worker variable containing the exact HTTPS origin hosting the app, without a trailing slash.
 - `GOOGLE_SEARCH_API_KEY` as an optional Worker secret.
 - `GOOGLE_SEARCH_ENGINE_ID` as an optional Google Programmable Search Engine ID.
 
-The browser app and API share one origin to avoid unnecessary CORS configuration. Do not put provider keys in the public repository or browser code.
+The browser app and API share one origin; the Worker automatically validates same-origin requests. Do not put provider keys in the public repository or browser code.
 
 ## Telegram setup
 
