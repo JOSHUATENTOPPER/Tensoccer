@@ -72,6 +72,40 @@ test("returns provider rejection details without exposing the API key", async (t
   assert.doesNotMatch(body.error, new RegExp(apiKey));
 });
 
+test("caches successful football data responses between visitors", async (t) => {
+  const previousCaches = Object.getOwnPropertyDescriptor(globalThis, "caches");
+  const entries = new Map();
+  Object.defineProperty(globalThis, "caches", {
+    configurable: true,
+    value: {
+      default: {
+        async match(key) { return entries.get(key.url)?.clone(); },
+        async put(key, response) { entries.set(key.url, response.clone()); }
+      }
+    }
+  });
+  t.after(() => {
+    if (previousCaches) Object.defineProperty(globalThis, "caches", previousCaches);
+    else delete globalThis.caches;
+  });
+  let upstreamRequests = 0;
+  t.mock.method(globalThis, "fetch", async () => {
+    upstreamRequests += 1;
+    return Response.json({ response: [{ fixture: { id: 7 } }] });
+  });
+  const first = await worker.fetch(
+    request("/api/fixtures?date=2026-12-17"),
+    { ...env, API_FOOTBALL_KEY: "test-key" }
+  );
+  const second = await worker.fetch(
+    request("/api/fixtures?date=2026-12-17"),
+    { ...env, API_FOOTBALL_KEY: "test-key" }
+  );
+  assert.equal(first.status, 200);
+  assert.equal(second.status, 200);
+  assert.equal(upstreamRequests, 1);
+});
+
 test("requires valid team, league, and season values", async () => {
   const response = await worker.fetch(request("/api/teams/42/statistics?league=bad&season=2026"), env);
   assert.equal(response.status, 400);

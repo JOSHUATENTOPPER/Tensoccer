@@ -58,15 +58,36 @@ async function fetchJson(url, headers, secretsToRedact = []) {
   return payload;
 }
 
-async function footballApi(path, env) {
+function footballCacheTtl(path) {
+  if (path.startsWith("/leagues?")) return 21600;
+  if (path.startsWith("/teams/statistics?")) return 3600;
+  if (path.startsWith("/predictions?")) return 300;
+  if (new URLSearchParams(path.split("?")[1] || "").has("live")) return 30;
+  return 180;
+}
+
+async function footballApi(path, env, request) {
   if (!env.API_FOOTBALL_KEY) {
     throw new Error("Football data is not connected yet. Configure API_FOOTBALL_KEY on the secure app server.");
   }
-  return fetchJson(
+  const cache = globalThis.caches?.default;
+  const cacheKey = new Request(request.url, { method: "GET" });
+  if (cache) {
+    const cached = await cache.match(cacheKey);
+    if (cached) return cached.json();
+  }
+  const payload = await fetchJson(
     `${FOOTBALL_API}${path}`,
     { "x-apisports-key": env.API_FOOTBALL_KEY },
     [env.API_FOOTBALL_KEY]
   );
+  if (cache) {
+    const ttl = footballCacheTtl(path);
+    await cache.put(cacheKey, Response.json(payload, {
+      headers: { "Cache-Control": `public, max-age=${ttl}` }
+    }));
+  }
+  return payload;
 }
 
 async function handleApi(request, env, url) {
@@ -92,12 +113,12 @@ async function handleApi(request, env, url) {
     if (season) params.set("season", season);
     if (league) params.set("league", league);
     if (live) params.set("live", live);
-    return json(await footballApi(`/fixtures?${params}`, env), 200);
+    return json(await footballApi(`/fixtures?${params}`, env, request), 200);
   }
   if (pathname === "/api/leagues") {
     const season = url.searchParams.get("season");
     if (!validSeason(season)) return json({ error: "Provide a valid four-digit season start year." }, 400);
-    return json(await footballApi(`/leagues?season=${encodeURIComponent(season)}`, env), 200);
+    return json(await footballApi(`/leagues?season=${encodeURIComponent(season)}`, env, request), 200);
   }
   const teamMatch = pathname.match(/^\/api\/teams\/(\d+)\/statistics$/);
   if (teamMatch) {
@@ -106,10 +127,10 @@ async function handleApi(request, env, url) {
     const season = url.searchParams.get("season");
     if (!validId(league)) return json({ error: "Provide a valid competition ID." }, 400);
     if (!validSeason(season)) return json({ error: "Provide a valid season start year." }, 400);
-    return json(await footballApi(`/teams/statistics?team=${team}&league=${league}&season=${season}`, env), 200);
+    return json(await footballApi(`/teams/statistics?team=${team}&league=${league}&season=${season}`, env, request), 200);
   }
   const predictionMatch = pathname.match(/^\/api\/predictions\/(\d+)$/);
-  if (predictionMatch) return json(await footballApi(`/predictions?fixture=${predictionMatch[1]}`, env), 200);
+  if (predictionMatch) return json(await footballApi(`/predictions?fixture=${predictionMatch[1]}`, env, request), 200);
   if (pathname === "/api/news") return searchNews(url, env);
   return json({ error: "API route not found." }, 404);
 }
