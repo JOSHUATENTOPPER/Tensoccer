@@ -53,7 +53,9 @@ async function fetchJson(url, headers, secretsToRedact = []) {
       }
       return `${field}: ${message}`;
     }).join("; ").slice(0, 500);
-    throw new Error(`Data provider rejected the request: ${details}`);
+    const error = new Error(`Data provider rejected the request: ${details}`);
+    error.providerErrors = payload.errors;
+    throw error;
   }
   return payload;
 }
@@ -74,20 +76,34 @@ async function footballApi(path, env, request) {
   const cacheKey = new Request(request.url, { method: "GET" });
   if (cache) {
     const cached = await cache.match(cacheKey);
-    if (cached) return cached.json();
+    if (cached) {
+      const cachedPayload = await cached.json();
+      if (!cached.ok) throw new Error(cachedPayload.error);
+      return cachedPayload;
+    }
   }
-  const payload = await fetchJson(
-    `${FOOTBALL_API}${path}`,
-    { "x-apisports-key": env.API_FOOTBALL_KEY },
-    [env.API_FOOTBALL_KEY]
-  );
-  if (cache) {
-    const ttl = footballCacheTtl(path);
-    await cache.put(cacheKey, Response.json(payload, {
-      headers: { "Cache-Control": `public, max-age=${ttl}` }
-    }));
+  try {
+    const payload = await fetchJson(
+      `${FOOTBALL_API}${path}`,
+      { "x-apisports-key": env.API_FOOTBALL_KEY },
+      [env.API_FOOTBALL_KEY]
+    );
+    if (cache) {
+      const ttl = footballCacheTtl(path);
+      await cache.put(cacheKey, Response.json(payload, {
+        headers: { "Cache-Control": `public, max-age=${ttl}` }
+      }));
+    }
+    return payload;
+  } catch (error) {
+    if (cache && error.providerErrors?.rateLimit) {
+      await cache.put(cacheKey, Response.json({ error: error.message }, {
+        status: 502,
+        headers: { "Cache-Control": "public, max-age=60" }
+      }));
+    }
+    throw error;
   }
-  return payload;
 }
 
 async function handleApi(request, env, url) {
